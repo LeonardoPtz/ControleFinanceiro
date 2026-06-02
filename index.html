@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle Financeiro Pessoal</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f4f4f4;margin:0;padding:20px;transition:.3s}
+.dark{background:#121212;color:#fff}
+.container{max-width:1100px;margin:auto}
+.topo{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.card,.box{background:#fff;padding:20px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.1);margin-bottom:20px}
+.dark .card,.dark .box{background:#1e1e1e;color:#fff}
+input,select,button{padding:10px;margin:5px}
+.dark input,.dark select{background:#2d2d2d;color:#fff;border:1px solid #555}
+button{background:#007bff;color:#fff;border:none;border-radius:5px;cursor:pointer}
+.resumo{display:flex;gap:15px;flex-wrap:wrap}
+.box{flex:1;min-width:200px;text-align:center}
+.receita{color:#16a34a;font-weight:bold;font-size:22px}
+.despesa{color:#dc2626;font-weight:bold;font-size:22px}
+.saldo{font-weight:bold;font-size:22px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px;border-bottom:1px solid #ddd;text-align:left}
+.dark th{background:#2d2d2d}
+.dark td{border-bottom:1px solid #444}
+.excluir{background:#dc2626}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="topo">
+<h1>💰 Controle Financeiro</h1>
+<button onclick="alternarTema()" id="btnTema">🌙 Tema Escuro</button>
+</div>
+
+<div class="card">
+<h3>Novo Lançamento</h3>
+<input type="date" id="data">
+<input type="text" id="descricao" placeholder="Descrição">
+<input type="number" id="valor" placeholder="Valor" step="0.01">
+
+<select id="categoria">
+<option>Mercado</option><option>Aluguel</option><option>Condomínio</option>
+<option>Luz</option><option>Água</option><option>Internet</option>
+<option>Combustível</option><option>Restaurante</option><option>Lazer</option>
+<option>Saúde</option><option>Salário</option><option>Outros</option>
+</select>
+
+<select id="tipo">
+<option value="Receita">Receita</option>
+<option value="Despesa">Despesa</option>
+</select>
+
+<button onclick="adicionar()">Adicionar</button>
+</div>
+
+<div class="resumo">
+<div class="box"><h3>Receitas</h3><div id="totalReceitas" class="receita">R$ 0,00</div></div>
+<div class="box"><h3>Despesas</h3><div id="totalDespesas" class="despesa">R$ 0,00</div></div>
+<div class="box"><h3>Saldo</h3><div id="saldo" class="saldo">R$ 0,00</div></div>
+</div>
+
+<div class="card">
+<h3>Lançamentos</h3>
+<label>Filtrar por mês:</label>
+<input type="month" id="filtroMes" onchange="atualizar()">
+<button onclick="limparFiltro()">Limpar Filtro</button>
+
+<table>
+<thead>
+<tr>
+<th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th>Valor</th><th>Ação</th>
+</tr>
+</thead>
+<tbody id="lista"></tbody>
+</table>
+</div>
+</div>
+
+<script>
+let lancamentos = JSON.parse(localStorage.getItem("financeiro")) || [];
+
+function salvar(){
+ localStorage.setItem("financeiro", JSON.stringify(lancamentos));
+}
+
+function formatar(v){
+ return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+}
+
+function adicionar(){
+ const data=document.getElementById("data").value;
+ const descricao=document.getElementById("descricao").value.trim();
+ const valor=parseFloat(document.getElementById("valor").value);
+ const categoria=document.getElementById("categoria").value;
+ const tipo=document.getElementById("tipo").value;
+
+ if(!data || !descricao || isNaN(valor)){
+   alert("Preencha todos os campos.");
+   return;
+ }
+
+ lancamentos.push({id:Date.now(),data,descricao,categoria,valor,tipo});
+ salvar();
+ atualizar();
+
+ document.getElementById("descricao").value="";
+ document.getElementById("valor").value="";
+}
+
+function excluir(id){
+ if(!confirm("Deseja excluir este lançamento?")) return;
+ lancamentos=lancamentos.filter(x=>x.id!==id);
+ salvar();
+ atualizar();
+}
+
+function limparFiltro(){
+ document.getElementById("filtroMes").value="";
+ atualizar();
+}
+
+function atualizar(){
+ const lista=document.getElementById("lista");
+ const filtroMes=document.getElementById("filtroMes").value;
+
+ lista.innerHTML="";
+ let receitas=0;
+ let despesas=0;
+
+ lancamentos.filter(item=>!filtroMes || item.data.startsWith(filtroMes))
+ .forEach(item=>{
+   if(item.tipo==="Receita") receitas+=item.valor;
+   else despesas+=item.valor;
+
+   lista.innerHTML += `<tr>
+   <td>${new Date(item.data+"T00:00:00").toLocaleDateString('pt-BR')}</td>
+   <td>${item.descricao}</td>
+   <td>${item.categoria}</td>
+   <td>${item.tipo}</td>
+   <td>${formatar(item.valor)}</td>
+   <td><button class="excluir" onclick="excluir(${item.id})">Excluir</button></td>
+   </tr>`;
+ });
+
+ const saldo = receitas-despesas;
+ document.getElementById("totalReceitas").innerText=formatar(receitas);
+ document.getElementById("totalDespesas").innerText=formatar(despesas);
+ document.getElementById("saldo").innerText=formatar(saldo);
+ document.getElementById("saldo").style.color = saldo>=0 ? "#16a34a" : "#dc2626";
+}
+
+function alternarTema(){
+ document.body.classList.toggle("dark");
+ const escuro=document.body.classList.contains("dark");
+ localStorage.setItem("tema",escuro);
+ document.getElementById("btnTema").innerText=escuro?"☀️ Tema Claro":"🌙 Tema Escuro";
+}
+
+function carregarTema(){
+ const escuro=localStorage.getItem("tema")==="true";
+ if(escuro){
+   document.body.classList.add("dark");
+   document.getElementById("btnTema").innerText="☀️ Tema Claro";
+ }
+}
+
+carregarTema();
+atualizar();
+</script>
+</body>
+</html>
